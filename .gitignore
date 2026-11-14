@@ -1,1 +1,3 @@
 /target/
+*_CACHE.md
+.env
