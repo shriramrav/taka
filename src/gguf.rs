@@ -1,5 +1,45 @@
-use crate::ggml::{ffi::*, gguf::GgufContext};
-use std::ffi::CStr;
+use std::{
+    ffi::{CStr, CString, NulError},
+    path::{Path, PathBuf},
+};
+
+use crate::ggml::{context::GgmlContext, ffi::*, gguf::GgufContext, GgmlOwned};
+
+#[derive(Debug, thiserror::Error)]
+pub enum GgufError {
+    #[error("GGUF path contains a NUL byte")]
+    Path(#[from] NulError),
+    #[error("failed to open GGUF file {0}")]
+    Open(PathBuf),
+    #[error("GGUF did not create a tensor context")]
+    TensorContext,
+}
+
+pub unsafe fn open(path: &Path) -> Result<(GgufContext, GgmlContext), GgufError> {
+    let filename = CString::new(path.to_string_lossy().as_bytes())?;
+    let mut tensor_ctx = std::ptr::null_mut();
+    let ptr = gguf_init_from_file(
+        filename.as_ptr(),
+        gguf_init_params {
+            no_alloc: true,
+            ctx: &mut tensor_ctx,
+        },
+    );
+    if ptr.is_null() {
+        if !tensor_ctx.is_null() {
+            ggml_free(tensor_ctx);
+        }
+        return Err(GgufError::Open(path.to_path_buf()));
+    }
+    if tensor_ctx.is_null() {
+        gguf_free(ptr);
+        return Err(GgufError::TensorContext);
+    }
+    Ok((
+        GgufContext::from_raw(ptr),
+        GgmlContext::from_raw(tensor_ctx),
+    ))
+}
 
 pub unsafe fn dump(ctx: &GgufContext) -> Result<(), String> {
     println!("GGUF version: {}", gguf_get_version(ctx.as_ptr()));

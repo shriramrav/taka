@@ -1,17 +1,18 @@
-use super::ffi::*;
+use super::{ffi::*, GgmlOwned};
 
 pub struct GgmlContext {
     ptr: *mut ggml_context,
 }
 
-impl GgmlContext {
-    pub unsafe fn from_raw(ptr: *mut ggml_context) -> Self {
+impl GgmlOwned for GgmlContext {
+    type Raw = *mut ggml_context;
+
+    unsafe fn from_raw(ptr: Self::Raw) -> Self {
         assert!(!ptr.is_null());
         Self { ptr }
     }
 
-    #[allow(dead_code)]
-    pub fn as_ptr(&self) -> *mut ggml_context {
+    fn as_ptr(&self) -> Self::Raw {
         self.ptr
     }
 }
