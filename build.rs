@@ -1,6 +1,13 @@
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 fn main() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        panic!("Taka only supports Linux targets");
+    }
+
     let ggml = PathBuf::from("vendor/ggml");
     if !ggml.join("CMakeLists.txt").exists() {
         panic!("ggml submodule is missing");
@@ -10,36 +17,54 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor/ggml/CMakeLists.txt");
     println!("cargo:rerun-if-changed=vendor/ggml/include");
     println!("cargo:rerun-if-changed=vendor/ggml/src");
+    println!("cargo:rerun-if-env-changed=CUDA_HOME");
+    println!("cargo:rerun-if-env-changed=TAKA_CUDA_ARCH");
 
-    let dst = cmake::Config::new(&ggml)
+    let dst = build_ggml(&ggml);
+    link_ggml(&dst);
+    generate_bindings(&ggml);
+}
+
+fn build_ggml(ggml: &Path) -> PathBuf {
+    let arch = env::var("TAKA_CUDA_ARCH").unwrap_or_else(|_| "native".to_owned());
+
+    cmake::Config::new(ggml)
         .generator("Ninja")
-        .define("CMAKE_BUILD_TYPE", "Release")
         .define("BUILD_SHARED_LIBS", "OFF")
-        .define("GGML_STATIC", "ON")
+        .define("GGML_STATIC", "OFF")
         .define("GGML_BUILD_TESTS", "OFF")
         .define("GGML_BUILD_EXAMPLES", "OFF")
         .define("GGML_OPENMP", "OFF")
         .define("GGML_NATIVE", "OFF")
-        .define("GGML_METAL", "OFF")
-        .build();
+        .define("GGML_CUDA_NCCL", "OFF")
+        .define("GGML_CUDA", "ON")
+        .define("CMAKE_CUDA_ARCHITECTURES", arch)
+        .build()
+}
 
+fn link_ggml(dst: &Path) {
     println!(
         "cargo:rustc-link-search=native={}",
         dst.join("lib").display()
     );
 
-    // ggml depends on ggml-cpu and ggml-base
-    for lib in ["ggml", "ggml-cpu", "ggml-base"] {
+    let cuda_home = env::var_os("CUDA_HOME").expect("CUDA_HOME must point to the CUDA toolkit");
+
+    println!(
+        "cargo:rustc-link-search=native={}",
+        Path::new(&cuda_home).join("lib64").display()
+    );
+
+    for lib in ["ggml", "ggml-cpu", "ggml-cuda", "ggml-base"] {
         println!("cargo:rustc-link-lib=static={lib}");
     }
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-lib=dylib=stdc++");
-        println!("cargo:rustc-link-lib=dylib=dl");
-        println!("cargo:rustc-link-lib=dylib=m");
-    } else if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        println!("cargo:rustc-link-lib=dylib=c++");
-    }
 
+    for lib in ["cudart", "cublas", "cublasLt", "cuda", "m", "stdc++", "dl"] {
+        println!("cargo:rustc-link-lib=dylib={lib}");
+    }
+}
+
+fn generate_bindings(ggml: &Path) {
     let bindings = bindgen::Builder::default()
         .header("wrapper.h")
         .clang_arg(format!("-I{}", ggml.join("include").display()))

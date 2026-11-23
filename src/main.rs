@@ -1,19 +1,14 @@
-mod ffi;
+mod ggml;
 mod gguf;
+mod model;
 
+use std::path::Path;
 
-fn main() {
-    unsafe { run() }
-}
-
-unsafe fn run() {
-
-    let path = std::env::args_os().nth(1).expect("missing GGUF file path");
-
-    let ctx = gguf::GgufContext::open(
-        std::path::Path::new(&path)
-    ).unwrap();
-
-    gguf::dump(&ctx).unwrap();
-
+fn main() -> model::Result<()> {
+    let path = std::env::args_os()
+        .nth(1)
+        .expect("usage: taka <model.gguf>");
+    let _model = unsafe { model::Model::init(Path::new(&path)) }?;
+    println!("Model loaded");
+    Ok(())
 }
