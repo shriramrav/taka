@@ -5,6 +5,7 @@ edition = "2021"
 build = "build.rs"
 
 [dependencies]
+fancy-regex = "0.16"
 thiserror = "2"
 
 [build-dependencies]

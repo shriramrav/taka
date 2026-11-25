@@ -4,11 +4,12 @@ mod model;
 
 use std::path::Path;
 
-fn main() -> model::Result<()> {
+fn main() -> model::tokenizer::Result<()> {
     let path = std::env::args_os()
         .nth(1)
         .expect("usage: taka <model.gguf>");
-    let _model = unsafe { model::Model::init(Path::new(&path)) }?;
-    println!("Model loaded");
+    let (gguf, _tensors) = unsafe { gguf::open(Path::new(&path)) }?;
+    let tokenizer = unsafe { model::tokenizer::Tokenizer::new(ggml::GgmlOwned::as_ptr(&gguf)) }?;
+    println!("{:?}", tokenizer.encode("hello world")?);
     Ok(())
 }

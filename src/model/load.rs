@@ -15,10 +15,10 @@ use std::cmp::min;
 
 use crate::gguf;
 
-pub type Result<T> = std::result::Result<T, ModelError>;
+pub type Result<T> = std::result::Result<T, LoadError>;
 
 #[derive(Debug, thiserror::Error)]
-pub enum ModelError {
+pub enum LoadError {
     #[error(transparent)]
     Gguf(#[from] gguf::GgufError),
     #[error("failed to read model weights: {0}")]
@@ -43,7 +43,7 @@ impl Model {
 
         let backend = ggml_backend_cuda_init(0);
         if backend.is_null() {
-            return Err(ModelError::CudaBackendInit(0));
+            return Err(LoadError::CudaBackendInit(0));
         }
         let backend = GgmlBackend::from_raw(backend);
 
@@ -70,7 +70,7 @@ impl Model {
         let buffer = ggml_backend_buft_alloc_buffer(buffer_type, total_size);
 
         if buffer.is_null() {
-            return Err(ModelError::BufferAllocation);
+            return Err(LoadError::BufferAllocation);
         }
 
         let buffer = GgmlBackendBuffer::from_raw(buffer);
@@ -81,7 +81,7 @@ impl Model {
             let tensor = ggml_get_tensor(weight_ctx.as_ptr(), name);
 
             if ggml_tallocr_alloc(&mut allocator, tensor) != ggml_status_GGML_STATUS_SUCCESS {
-                return Err(ModelError::TensorAllocation);
+                return Err(LoadError::TensorAllocation);
             }
         }
 
