@@ -21,6 +21,8 @@ pub enum TokenizerError {
     #[error(transparent)]
     Utf8(#[from] std::str::Utf8Error),
     #[error(transparent)]
+    FromUtf8(#[from] std::string::FromUtf8Error),
+    #[error(transparent)]
     Regex(#[from] fancy_regex::Error),
     #[error("unknown token: {0}")]
     UnknownToken(String),
@@ -214,7 +216,6 @@ impl Tokenizer {
     }
 }
 
-
 impl Tokenizer {
     fn resolve_piece(&self, piece: &str) -> Result<Vec<usize>> {
 
@@ -256,3 +257,27 @@ impl Tokenizer {
 
     }
 }
+
+impl Tokenizer {
+    pub fn decode(&self, tokens: &[usize]) -> Result<String> {
+
+        let bytes = tokens
+            .iter()
+            .flat_map(|token_id| {
+                let token = &self.id_to_vocab[*token_id];
+
+                if self.added_tokens.contains(token) {
+                    return token.bytes().collect::<Vec<u8>>();
+                }
+
+                token.chars()
+                    .map(|character| self.char_to_byte[&character])
+                    .collect::<Vec<u8>>()
+            })
+            .collect::<Vec<_>>();
+
+
+        Ok(String::from_utf8(bytes)?)
+    }
+}
+

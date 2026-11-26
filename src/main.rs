@@ -10,6 +10,11 @@ fn main() -> model::tokenizer::Result<()> {
         .expect("usage: taka <model.gguf>");
     let (gguf, _tensors) = unsafe { gguf::open(Path::new(&path)) }?;
     let tokenizer = unsafe { model::tokenizer::Tokenizer::new(ggml::GgmlOwned::as_ptr(&gguf)) }?;
-    println!("{:?}", tokenizer.encode("hello world")?);
+
+    let tokens = tokenizer.encode("hello world")?;
+    let prompt = tokenizer.decode(&tokens)?;
+
+    println!("{:?}", prompt);
+
     Ok(())
 }
