@@ -5,10 +5,7 @@ use std::{
 };
 
 use crate::ggml::{
-    backend::{GgmlBackend, GgmlBackendBuffer},
-    context::GgmlContext,
-    ffi::*,
-    GgmlOwned,
+    GgmlOwned, backend::{GgmlBackend, GgmlBackendBuffer}, context::GgmlContext, ffi::*, gguf::GgufContext,
 };
 
 use std::cmp::min;
@@ -35,6 +32,7 @@ pub struct ModelResources {
     pub buffer: GgmlBackendBuffer,
     pub tensors: GgmlContext,
     pub backend: GgmlBackend,
+    pub gguf: GgufContext,
 }
 
 // impl ModelResources {
@@ -62,7 +60,7 @@ pub unsafe fn load(path: &Path) -> Result<ModelResources> {
 
         total_size += tensor_size;
 
-        if (tensor_size % alignment > 0) {
+        if tensor_size % alignment > 0 {
             total_size += alignment - (tensor_size % alignment);
         }
     }
@@ -114,6 +112,7 @@ pub unsafe fn load(path: &Path) -> Result<ModelResources> {
         buffer,
         tensors: weight_ctx,
         backend,
+        gguf,
     })
 }
 
