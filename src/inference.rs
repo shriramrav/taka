@@ -22,21 +22,28 @@ pub enum InferenceError {
 }
 
 pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
-
     if ids.is_empty() {
         return Err(InferenceError::EmptyInput);
     }
 
-    let capacity = 16;
+    let capacity = 4096;
     let context = graph::init(capacity)?;
     let ctx = context.as_ptr();
 
     let token_ids = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
+    let positions = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
     ggml_set_input(token_ids);
+    ggml_set_input(positions);
 
     let output = model
-        .forward(&ForwardContext { ctx }, Args { token_ids })
-        .hidden_states;
+        .forward(
+            &ForwardContext { ctx },
+            Args {
+                token_ids,
+                positions,
+            },
+        )
+        .logits;
 
     ggml_set_output(output);
 
@@ -47,6 +54,15 @@ pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
     let _allocator = graph::allocate(backend, graph)?;
 
     ggml_backend_tensor_set(token_ids, ids.as_ptr().cast(), 0, size_of_val(ids));
+
+    let position_ids: Vec<i32> = (0..ids.len() as i32).collect();
+
+    ggml_backend_tensor_set(
+        positions,
+        position_ids.as_ptr().cast(),
+        0,
+        size_of_val(position_ids.as_slice()),
+    );
 
     let status = ggml_backend_graph_compute(backend, graph);
 

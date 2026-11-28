@@ -12,6 +12,7 @@ pub struct Attention {
     pub head_dim: i64,
     pub rope_freqs: *mut ggml_tensor,
     pub rope_freq_base: f32,
+    pub rope_context: i32,
 }
 
 pub struct Args {
@@ -89,7 +90,7 @@ impl Attention {
             self.rope_freqs,
             self.head_dim as i32,
             GGML_ROPE_TYPE_NORMAL as i32,
-            8192,
+            self.rope_context,
             self.rope_freq_base,
             1.0,
             0.0,
