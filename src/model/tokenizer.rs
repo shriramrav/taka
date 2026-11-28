@@ -155,7 +155,8 @@ impl Tokenizer {
 
         let mut parts = vec![Chunk::Text(text)];
 
-        for added_token in &self.added_tokens {
+        // for added_token in &self.added_tokens {
+        for special_token in &self.id_to_vocab[128_000..] { // From Llama 3.1 specification
 
             let mut temp = Vec::new();
 
@@ -163,7 +164,7 @@ impl Tokenizer {
                 match part {
                     Chunk::Text(text) => {
 
-                        let segments: Vec<&str> = text.split(added_token.as_str()).collect();
+                        let segments: Vec<&str> = text.split(special_token.as_str()).collect();
 
                         for i in 0..segments.len() {
 
@@ -173,7 +174,7 @@ impl Tokenizer {
 
 
                             if i < segments.len() - 1 {
-                                temp.push(Chunk::Special(added_token));
+                                temp.push(Chunk::Special(special_token));
                             }                            
 
                         }

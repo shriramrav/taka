@@ -2,6 +2,7 @@ pub mod resources;
 pub mod architecture;
 pub mod tokenizer;
 pub mod modules;
+pub mod chat_template;
 
 use crate::ggml::ffi::ggml_context;
 
