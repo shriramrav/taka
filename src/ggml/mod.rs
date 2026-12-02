@@ -3,6 +3,7 @@ pub mod backend;
 pub mod context;
 pub mod ffi;
 pub mod gguf;
+pub mod graph;
 
 #[allow(drop_bounds)]
 pub trait GgmlOwned: Drop {
