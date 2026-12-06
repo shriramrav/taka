@@ -1,18 +1,20 @@
 use super::{
     modules::{attention, block, embedding, ffn, lm_head, rms_norm},
     resources::ModelResources,
+    kv_resources::{self, KvResources},
     ForwardContext, Module,
 };
 
 use std::ffi::{CStr, CString};
 
-use crate::ggml::{ffi::*, GgmlOwned};
+use crate::ggml::{GgmlOwned, ffi::*};
 
 pub struct Model {
     embedding: embedding::Embedding,
     blocks: Vec<block::Block>,
     output_norm: rms_norm::RmsNorm,
     lm_head: lm_head::LmHead,
+    pub kv_resources: KvResources,
     pub resources: ModelResources,
 }
 
@@ -26,7 +28,10 @@ pub struct Output {
 }
 
 impl Model {
-    pub unsafe fn new(resources: ModelResources) -> Self {
+    pub unsafe fn new(
+        resources: ModelResources,
+        kv_cache_capacity: i64, // max tokens
+    ) -> Self {
         let ctx = resources.tensors.as_ptr();
         let gguf = resources.gguf.as_ptr();
 
@@ -47,16 +52,25 @@ impl Model {
         let rope_freqs = tensor(c"rope_freqs.weight");
         let rope_context = u32(c"llama.context_length") as i32;
 
+        // KV cache allocation
+
+        let (kv_resources, kv_caches) = kv_resources::allocate(
+            &resources.backend,
+            n_blocks as usize,
+            head_dim,
+            n_kv_heads,
+            kv_cache_capacity,
+        );
+
         // architecture template
-        
+
         let embedding = embedding::Embedding {
             weight: tensor(c"token_embd.weight"),
         };
 
         let mut blocks = Vec::with_capacity(n_blocks as usize);
 
-        for i in 0..n_blocks {
-
+        for (i, kv_cache) in kv_caches.into_iter().enumerate() {
             let weight = |name| {
                 let name = CString::new(format!("blk.{i}.{name}.weight")).unwrap();
                 tensor(&name)
@@ -78,6 +92,7 @@ impl Model {
                     rope_freqs,
                     rope_freq_base,
                     rope_context,
+                    kv_cache,
                 },
                 ffn_norm: rms_norm::RmsNorm {
                     weight: weight("ffn_norm"),
@@ -111,6 +126,7 @@ impl Model {
             blocks,
             output_norm,
             lm_head,
+            kv_resources,
             resources,
         }
     }

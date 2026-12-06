@@ -28,18 +28,24 @@ unsafe fn entry() -> anyhow::Result<()> {
     }])?;
 
     println!("prompt: {prompt}");
+
     let mut ids: Vec<i32> = tokenizer
         .encode(&rendered)?
         .into_iter()
         .map(|id| id as i32)
         .collect();
 
-    let model = model::architecture::Model::new(resources);
+    let kv_cache_capacity = 4096;
+    let model = model::architecture::Model::new(resources, kv_cache_capacity);
 
+    let mut n_past = 0;
     let mut generated = Vec::with_capacity(32);
-    for _ in 0..32 {
 
-        let logits = inference::run(&model, &ids)?;
+    for _ in 0..32 {
+        let logits = inference::run(&model, &ids, n_past)?;
+
+        n_past += ids.len();
+
         let vocab_size = logits.len() / ids.len();
         let last_logits = &logits[logits.len() - vocab_size..];
 
@@ -47,9 +53,10 @@ unsafe fn entry() -> anyhow::Result<()> {
             .max_by(|&a, &b| last_logits[a].total_cmp(&last_logits[b]))
             .unwrap();
 
+        ids.clear();
         ids.push(greedy_token as i32);
-        generated.push(greedy_token);
 
+        generated.push(greedy_token);
     }
 
     println!("model: {}", tokenizer.decode(&generated)?);
