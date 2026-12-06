@@ -21,7 +21,11 @@ pub enum InferenceError {
     Compute(ggml_status),
 }
 
-pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
+pub unsafe fn run(
+    model: &Model,
+    ids: &[i32],
+    n_past: usize,
+) -> Result<Vec<f32>> {
     if ids.is_empty() {
         return Err(InferenceError::EmptyInput);
     }
@@ -30,14 +34,21 @@ pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
     let context = graph::init(capacity)?;
     let ctx = context.as_ptr();
 
+    let graph = ggml_new_graph_custom(ctx, capacity, false);
+
     let token_ids = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
     let positions = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
+
     ggml_set_input(token_ids);
     ggml_set_input(positions);
 
     let output = model
         .forward(
-            &ForwardContext { ctx },
+            &ForwardContext {
+                ctx,
+                graph,
+                n_past,
+            },
             Args {
                 token_ids,
                 positions,
@@ -46,8 +57,6 @@ pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
         .logits;
 
     ggml_set_output(output);
-
-    let graph = ggml_new_graph_custom(ctx, capacity, false);
     ggml_build_forward_expand(graph, output);
 
     let backend = model.resources.backend.as_ptr();
@@ -55,7 +64,8 @@ pub unsafe fn run(model: &Model, ids: &[i32]) -> Result<Vec<f32>> {
 
     ggml_backend_tensor_set(token_ids, ids.as_ptr().cast(), 0, size_of_val(ids));
 
-    let position_ids: Vec<i32> = (0..ids.len() as i32).collect();
+    let position_ids: Vec<i32> =
+        (n_past as i32..(n_past + ids.len()) as i32).collect();
 
     ggml_backend_tensor_set(
         positions,

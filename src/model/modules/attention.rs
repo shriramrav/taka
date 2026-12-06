@@ -1,6 +1,7 @@
 
 use crate::model::{ForwardContext, Module};
 use crate::ggml::ffi::{GGML_ROPE_TYPE_NORMAL, ggml_cont, ggml_context, ggml_diag_mask_inf, ggml_mul_mat, ggml_permute, ggml_reshape_4d, ggml_rope_ext, ggml_scale, ggml_soft_max, ggml_tensor};
+use super::kv_cache;
 
 pub struct Attention {
     pub wq: *mut ggml_tensor,
@@ -13,8 +14,8 @@ pub struct Attention {
     pub rope_freqs: *mut ggml_tensor,
     pub rope_freq_base: f32,
     pub rope_context: i32,
+    pub kv_cache: kv_cache::KvCache,
 }
-
 pub struct Args {
     pub hidden_states: *mut ggml_tensor,
     pub positions: *mut ggml_tensor,
@@ -25,10 +26,10 @@ pub struct Output {
 }
 
 impl Module<Args, Output> for Attention {
-    unsafe fn forward(&self, ctx: &ForwardContext, args: Args) -> Output {
+    unsafe fn forward(&self, fctx: &ForwardContext, args: Args) -> Output {
 
 
-        let ForwardContext { ctx } = *ctx;
+        let ForwardContext { ctx, .. } = *fctx;
         let Args { hidden_states, positions } = args;
 
         let mut q = ggml_mul_mat(ctx, self.wq, hidden_states);
@@ -52,17 +53,25 @@ impl Module<Args, Output> for Attention {
         q = self.rope(ctx, q, positions);
         k = self.rope(ctx, k, positions);
 
-        q = ggml_permute(ctx, q, 0, 2, 1, 3);
-        k = ggml_permute(ctx, k, 0, 2, 1, 3);
-        v = ggml_permute(ctx, v, 1, 2, 0, 3);
-        v = ggml_cont(ctx, v);
+        let kv_cache::Output { mut k, mut v } = self.kv_cache.forward(
+            fctx,
+            kv_cache::Args {
+                k_entry: k,
+                v_entry: v,
+            },
+        );
+
+        q = ggml_permute(ctx, q, 0, 2, 1, 3); // [head_dim, n_tokens, n_heads, 1]
+        k = ggml_permute(ctx, k, 0, 2, 1, 3); // [head_dim, n_total_tokens, n_kv_heads, 1]
+        v = ggml_permute(ctx, v, 1, 2, 0, 3); // [n_total_tokens, head_dim, n_kv_heads, 1]
+        v = ggml_cont(ctx, v); // TODO: store v in cache ready state
 
         let mut scores = ggml_mul_mat(ctx, k, q);
         let scale = 1.0 / (self.head_dim as f32).sqrt();
 
         scores = ggml_scale(ctx, scores, scale);
 
-        scores = ggml_diag_mask_inf(ctx, scores, 0);
+        scores = ggml_diag_mask_inf(ctx, scores, fctx.n_past as i32);
         scores = ggml_soft_max(ctx, scores);
 
         v = ggml_mul_mat(ctx, v, scores);
