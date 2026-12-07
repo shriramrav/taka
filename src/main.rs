@@ -1,9 +1,11 @@
+mod execution;
 mod ggml;
 mod gguf;
 mod graph;
 mod inference;
 mod model;
 
+use execution::ExecutionResources;
 use ggml::GgmlOwned;
 use model::chat_template::{ChatTemplate, Message};
 use std::path::Path;
@@ -17,7 +19,9 @@ unsafe fn entry() -> anyhow::Result<()> {
         .nth(1)
         .expect("usage: taka <model.gguf>");
 
-    let resources = model::resources::load(Path::new(&path))?;
+    let mut e_resources = ExecutionResources::new()?;
+    let backend = &e_resources.backends[0]; // cuda
+    let resources = model::resources::load(Path::new(&path), backend)?;
     let tokenizer = model::tokenizer::Tokenizer::new(resources.gguf.as_ptr())?;
 
     let prompt = "hello world";
@@ -36,13 +40,13 @@ unsafe fn entry() -> anyhow::Result<()> {
         .collect();
 
     let kv_cache_capacity = 4096;
-    let model = model::architecture::Model::new(resources, kv_cache_capacity);
+    let model = model::architecture::Model::new(resources, backend, kv_cache_capacity);
 
     let mut n_past = 0;
     let mut generated = Vec::with_capacity(32);
 
     for _ in 0..32 {
-        let logits = inference::run(&model, &ids, n_past)?;
+        let logits = inference::run(&model, &mut e_resources, &ids, n_past)?;
 
         n_past += ids.len();
 

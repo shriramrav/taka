@@ -20,8 +20,6 @@ pub enum LoadError {
     Gguf(#[from] gguf::GgufError),
     #[error("failed to read model weights: {0}")]
     Io(#[from] io::Error),
-    #[error("failed to initialize CUDA device {0}")]
-    CudaBackendInit(i32),
     #[error("failed to allocate the model weight buffer")]
     BufferAllocation,
     #[error("failed to allocate a model tensor")]
@@ -31,21 +29,14 @@ pub enum LoadError {
 pub struct ModelResources {
     pub buffer: GgmlBackendBuffer,
     pub tensors: GgmlContext,
-    pub backend: GgmlBackend,
     pub gguf: GgufContext,
 }
 
 // impl ModelResources {
-pub unsafe fn load(path: &Path) -> Result<ModelResources> {
+pub unsafe fn load(path: &Path, backend: &GgmlBackend) -> Result<ModelResources> {
     let (gguf, weight_ctx) = gguf::open(path)?;
 
-    let backend = ggml_backend_cuda_init(0);
-    if backend.is_null() {
-        return Err(LoadError::CudaBackendInit(0));
-    }
-    let backend = GgmlBackend::from_raw(backend);
-
-    let buffer_type = ggml_backend_cuda_buffer_type(0);
+    let buffer_type = ggml_backend_get_default_buffer_type(backend.as_ptr());
     let alignment = ggml_backend_buft_get_alignment(buffer_type);
 
     let mut total_size: usize = 0;
@@ -111,7 +102,6 @@ pub unsafe fn load(path: &Path) -> Result<ModelResources> {
     Ok(ModelResources {
         buffer,
         tensors: weight_ctx,
-        backend,
         gguf,
     })
 }

@@ -1,6 +1,7 @@
 use std::mem::size_of_val;
 
 use crate::{
+    execution::ExecutionResources,
     ggml::{ffi::*, GgmlOwned},
     graph,
     model::{
@@ -23,6 +24,7 @@ pub enum InferenceError {
 
 pub unsafe fn run(
     model: &Model,
+    e_resources: &mut ExecutionResources,
     ids: &[i32],
     n_past: usize,
 ) -> Result<Vec<f32>> {
@@ -36,6 +38,8 @@ pub unsafe fn run(
 
     let graph = ggml_new_graph_custom(ctx, capacity, false);
 
+    let sched = e_resources.scheduler.as_ptr();
+
     let token_ids = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
     let positions = ggml_new_tensor_1d(ctx, ggml_type_GGML_TYPE_I32, ids.len() as i64);
 
@@ -44,11 +48,7 @@ pub unsafe fn run(
 
     let output = model
         .forward(
-            &ForwardContext {
-                ctx,
-                graph,
-                n_past,
-            },
+            &ForwardContext { ctx, graph, n_past },
             Args {
                 token_ids,
                 positions,
@@ -59,13 +59,14 @@ pub unsafe fn run(
     ggml_set_output(output);
     ggml_build_forward_expand(graph, output);
 
-    let backend = model.resources.backend.as_ptr();
-    let _allocator = graph::allocate(backend, graph)?;
+    if !ggml_backend_sched_alloc_graph(sched, graph) {
+        ggml_backend_sched_reset(sched);
+        return Err(graph::GraphError::Allocation.into());
+    }
 
     ggml_backend_tensor_set(token_ids, ids.as_ptr().cast(), 0, size_of_val(ids));
 
-    let position_ids: Vec<i32> =
-        (n_past as i32..(n_past + ids.len()) as i32).collect();
+    let position_ids: Vec<i32> = (n_past as i32..(n_past + ids.len()) as i32).collect();
 
     ggml_backend_tensor_set(
         positions,
@@ -74,9 +75,10 @@ pub unsafe fn run(
         size_of_val(position_ids.as_slice()),
     );
 
-    let status = ggml_backend_graph_compute(backend, graph);
+    let status = ggml_backend_sched_graph_compute(sched, graph);
 
     if status != ggml_status_GGML_STATUS_SUCCESS {
+        ggml_backend_sched_reset(sched);
         return Err(InferenceError::Compute(status));
     }
 
@@ -84,6 +86,7 @@ pub unsafe fn run(
     let bytes = size_of_val(values.as_slice());
 
     ggml_backend_tensor_get(output, values.as_mut_ptr().cast(), 0, bytes);
+    ggml_backend_sched_reset(sched);
 
     Ok(values)
 }
