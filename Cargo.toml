@@ -1,11 +1,11 @@
 [package]
 name = "taka"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 
 [workspace]
 members = ["crates/ggml", "crates/nvtx"]
-resolver = "2"
+resolver = "3"
 
 [features]
 default = []
