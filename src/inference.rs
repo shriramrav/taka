@@ -8,6 +8,7 @@ use crate::{
         architecture::{Args, Model},
         ForwardContext, Module,
     },
+    profiling,
 };
 
 pub type Result<T> = std::result::Result<T, InferenceError>;
@@ -59,23 +60,25 @@ pub unsafe fn run(
     ggml_set_output(output);
     ggml_build_forward_expand(graph, output);
 
-    if !ggml_backend_sched_alloc_graph(sched, graph) {
-        ggml_backend_sched_reset(sched);
-        return Err(graph::GraphError::Allocation.into());
-    }
+    let status = profiling::with_scheduler(sched, || {
+        if !ggml_backend_sched_alloc_graph(sched, graph) {
+            ggml_backend_sched_reset(sched);
+            return Err(InferenceError::from(graph::GraphError::Allocation));
+        }
 
-    ggml_backend_tensor_set(token_ids, ids.as_ptr().cast(), 0, size_of_val(ids));
+        ggml_backend_tensor_set(token_ids, ids.as_ptr().cast(), 0, size_of_val(ids));
 
-    let position_ids: Vec<i32> = (n_past as i32..(n_past + ids.len()) as i32).collect();
+        let position_ids: Vec<i32> = (n_past as i32..(n_past + ids.len()) as i32).collect();
 
-    ggml_backend_tensor_set(
-        positions,
-        position_ids.as_ptr().cast(),
-        0,
-        size_of_val(position_ids.as_slice()),
-    );
+        ggml_backend_tensor_set(
+            positions,
+            position_ids.as_ptr().cast(),
+            0,
+            size_of_val(position_ids.as_slice()),
+        );
 
-    let status = ggml_backend_sched_graph_compute(sched, graph);
+        Ok(ggml_backend_sched_graph_compute(sched, graph))
+    })?;
 
     if status != ggml_status_GGML_STATUS_SUCCESS {
         ggml_backend_sched_reset(sched);

@@ -4,6 +4,9 @@ mod gguf;
 mod graph;
 mod inference;
 mod model;
+#[cfg(feature = "profiling")]
+mod nvtx;
+mod profiling;
 
 use execution::ExecutionResources;
 use ggml::GgmlOwned;
