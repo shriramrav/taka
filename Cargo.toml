@@ -17,5 +17,6 @@ fancy-regex = "0.16"
 ggml = { path = "crates/ggml" }
 minijinja = { version = "3.1.0", features = ["serde"] }
 nvtx = { path = "crates/nvtx", optional = true }
+rand = "0.8"
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2"
