@@ -1,6 +1,6 @@
 use std::ptr::null_mut;
 
-use crate::ggml::{
+use ggml::{
     context::GgmlContext,
     graph::GgmlGraphAllocator,
     ffi::*,

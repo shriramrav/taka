@@ -5,7 +5,7 @@ pub mod modules;
 pub mod chat_template;
 pub mod kv_resources;
 
-use crate::ggml::ffi::{ggml_cgraph, ggml_context};
+use ggml::ffi::{ggml_cgraph, ggml_context};
 
 pub struct ForwardContext {
     pub ctx: *mut ggml_context,

@@ -3,7 +3,7 @@ use std::ffi::CStr;
 use minijinja::{Environment, value::Serde};
 use serde::Serialize;
 
-use crate::ggml::ffi::*;
+use ggml::ffi::*;
 
 #[derive(Serialize)]
 pub struct Message<'a> {

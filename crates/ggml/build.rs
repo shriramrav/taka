@@ -8,15 +8,15 @@ fn main() {
         panic!("Taka only supports Linux targets");
     }
 
-    let ggml = PathBuf::from("vendor/ggml");
+    let ggml = PathBuf::from("../../vendor/ggml");
     if !ggml.join("CMakeLists.txt").exists() {
         panic!("ggml submodule is missing");
     }
 
-    println!("cargo:rerun-if-changed=wrappers/ggml.h");
-    println!("cargo:rerun-if-changed=vendor/ggml/CMakeLists.txt");
-    println!("cargo:rerun-if-changed=vendor/ggml/include");
-    println!("cargo:rerun-if-changed=vendor/ggml/src");
+    println!("cargo:rerun-if-changed=wrapper.h");
+    println!("cargo:rerun-if-changed=../../vendor/ggml/CMakeLists.txt");
+    println!("cargo:rerun-if-changed=../../vendor/ggml/include");
+    println!("cargo:rerun-if-changed=../../vendor/ggml/src");
     println!("cargo:rerun-if-env-changed=CUDA_HOME");
     println!("cargo:rerun-if-env-changed=TAKA_CUDA_ARCH");
 
@@ -26,9 +26,6 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by Cargo"));
 
     generate_ggml_bindings(&ggml, &out);
-
-    #[cfg(feature = "profiling")]
-    generate_nvtx_bindings(&cuda_home, &out);
 
     link_ggml(&dst, &cuda_home);
 }
@@ -52,7 +49,7 @@ fn build_ggml(ggml: &Path) -> PathBuf {
 
 fn generate_ggml_bindings(ggml: &Path, out: &Path) {
     bindgen::Builder::default()
-        .header("wrappers/ggml.h")
+        .header("wrapper.h")
         .clang_arg(format!("-I{}", ggml.join("include").display()))
         .allowlist_function("ggml_.*")
         .allowlist_function("gguf_.*")
@@ -65,32 +62,6 @@ fn generate_ggml_bindings(ggml: &Path, out: &Path) {
         .expect("failed to generate ggml bindings")
         .write_to_file(out.join("ggml_bindings.rs"))
         .expect("failed to write ggml bindings");
-}
-
-#[cfg(feature = "profiling")]
-fn generate_nvtx_bindings(cuda_home: &Path, out: &Path) {
-    println!("cargo:rerun-if-changed=wrappers/nvtx.h");
-    let wrappers = out.join("nvtx_wrappers.c");
-    let include = cuda_home.join("include");
-
-    bindgen::Builder::default()
-        .header("wrappers/nvtx.h")
-        .clang_arg(format!("-I{}", include.display()))
-        .allowlist_function("nvtx.*")
-        .allowlist_type("nvtx.*")
-        .layout_tests(false)
-        .wrap_static_fns(true)
-        .wrap_static_fns_path(&wrappers)
-        .generate()
-        .expect("failed to generate NVTX bindings")
-        .write_to_file(out.join("nvtx_bindings.rs"))
-        .expect("failed to write NVTX bindings");
-
-    cc::Build::new()
-        .file(wrappers)
-        .include(".")
-        .include(include)
-        .compile("__nvtx");
 }
 
 fn link_ggml(dst: &Path, cuda_home: &Path) {

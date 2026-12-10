@@ -2,20 +2,20 @@
 name = "taka"
 version = "0.1.0"
 edition = "2021"
-build = "build.rs"
+
+[workspace]
+members = ["crates/ggml", "crates/nvtx"]
+resolver = "2"
 
 [features]
-profiling = ["dep:cc"]
+default = []
+profiling = ["dep:nvtx"]
 
 [dependencies]
 anyhow = "1"
 fancy-regex = "0.16"
+ggml = { path = "crates/ggml" }
 minijinja = { version = "3.1.0", features = ["serde"] }
+nvtx = { path = "crates/nvtx", optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2"
-
-[build-dependencies]
-bindgen = "0.72"
-cc = { version = "1", optional = true }
-cmake = "0.1"
-

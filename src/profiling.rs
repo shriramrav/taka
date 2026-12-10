@@ -7,10 +7,8 @@ mod imp {
         ptr::null_mut,
     };
 
-    use crate::{
-        ggml::ffi::{ggml_backend_sched, ggml_backend_sched_set_eval_callback, ggml_tensor},
-        nvtx::ffi::{nvtxRangeEnd, nvtxRangeId_t, nvtxRangeStartA},
-    };
+    use ggml::ffi::{ggml_backend_sched, ggml_backend_sched_set_eval_callback, ggml_tensor};
+    use nvtx::ffi::{nvtxRangeEnd, nvtxRangeId_t, nvtxRangeStartA};
 
     struct Region {
         name: &'static CStr,
@@ -106,7 +104,7 @@ mod imp {
 mod imp {
     use std::ffi::CStr;
 
-    use crate::ggml::ffi::{ggml_backend_sched, ggml_tensor};
+    use ggml::ffi::{ggml_backend_sched, ggml_tensor};
 
     #[inline]
     pub fn register(

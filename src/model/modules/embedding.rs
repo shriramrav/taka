@@ -1,5 +1,5 @@
 use crate::model::{ForwardContext, Module};
-use crate::ggml::ffi::{ggml_get_rows, ggml_tensor};
+use ggml::ffi::{ggml_get_rows, ggml_tensor};
 
 pub struct Embedding {
     pub weight: *mut ggml_tensor,

@@ -4,7 +4,7 @@ use std::{
     path::Path,
 };
 
-use crate::ggml::{
+use ggml::{
     GgmlOwned, backend::{GgmlBackend, GgmlBackendBuffer}, context::GgmlContext, ffi::*, gguf::GgufContext,
 };
 

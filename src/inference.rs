@@ -1,8 +1,9 @@
 use std::mem::size_of_val;
 
+use ggml::{ffi::*, GgmlOwned};
+
 use crate::{
     execution::ExecutionResources,
-    ggml::{ffi::*, GgmlOwned},
     graph,
     model::{
         architecture::{Args, Model},

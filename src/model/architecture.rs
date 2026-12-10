@@ -7,7 +7,7 @@ use super::{
 
 use std::ffi::{CStr, CString};
 
-use crate::ggml::{backend::GgmlBackend, GgmlOwned, ffi::*};
+use ggml::{backend::GgmlBackend, GgmlOwned, ffi::*};
 
 pub struct Model {
     embedding: embedding::Embedding,

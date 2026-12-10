@@ -1,6 +1,6 @@
 use std::ptr::null_mut;
 
-use crate::ggml::{backend::GgmlBackend, ffi::*, scheduler::GgmlScheduler, GgmlOwned};
+use ggml::{backend::GgmlBackend, ffi::*, scheduler::GgmlScheduler, GgmlOwned};
 
 pub type Result<T> = std::result::Result<T, ExecutionError>;
 
