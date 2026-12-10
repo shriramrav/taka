@@ -1,9 +1,12 @@
+#![allow(unsafe_op_in_unsafe_fn)]
+
 mod execution;
 mod gguf;
 mod graph;
 mod inference;
 mod model;
 mod profiling;
+mod sampling;
 
 use execution::ExecutionResources;
 use ggml::GgmlOwned;
@@ -44,6 +47,8 @@ unsafe fn entry() -> anyhow::Result<()> {
 
     let mut n_past = 0;
     let mut generated = Vec::with_capacity(32);
+    let temperature = 1.0;
+    let mut rng = rand::thread_rng();
 
     for _ in 0..32 {
         let logits = inference::run(&model, &mut e_resources, &ids, n_past)?;
@@ -53,14 +58,12 @@ unsafe fn entry() -> anyhow::Result<()> {
         let vocab_size = logits.len() / ids.len();
         let last_logits = &logits[logits.len() - vocab_size..];
 
-        let greedy_token = (0..last_logits.len())
-            .max_by(|&a, &b| last_logits[a].total_cmp(&last_logits[b]))
-            .unwrap();
+        let token = sampling::sample(last_logits, temperature, &mut rng);
 
         ids.clear();
-        ids.push(greedy_token as i32);
+        ids.push(token as i32);
 
-        generated.push(greedy_token);
+        generated.push(token);
     }
 
     println!("model: {}", tokenizer.decode(&generated)?);
