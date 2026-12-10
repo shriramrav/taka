@@ -1,6 +1,6 @@
 
 use crate::model::{ForwardContext, Module};
-use crate::ggml::ffi::{GGML_ROPE_TYPE_NORMAL, ggml_cont, ggml_context, ggml_diag_mask_inf, ggml_mul_mat, ggml_permute, ggml_reshape_4d, ggml_rope_ext, ggml_scale, ggml_soft_max, ggml_tensor};
+use ggml::ffi::{GGML_ROPE_TYPE_NORMAL, ggml_cont, ggml_context, ggml_diag_mask_inf, ggml_mul_mat, ggml_permute, ggml_reshape_4d, ggml_rope_ext, ggml_scale, ggml_soft_max, ggml_tensor};
 use super::kv_cache;
 
 pub struct Attention {

@@ -4,7 +4,7 @@ use std::{
     collections::HashMap, ffi::CStr
 };
 
-use crate::ggml::ffi::*;
+use ggml::ffi::*;
 
 pub type Result<T> = std::result::Result<T, TokenizerError>;
 

@@ -2,7 +2,7 @@ use crate::model::modules::attention::{self, Attention};
 use crate::model::modules::ffn::{self, Ffn};
 use crate::model::modules::rms_norm::{self, *};
 use crate::model::{ForwardContext, Module};
-use crate::ggml::ffi::{GGML_ROPE_TYPE_NORMAL, ggml_add, ggml_cont, ggml_context, ggml_diag_mask_inf, ggml_get_tensor, ggml_mul, ggml_mul_mat, ggml_permute, ggml_reshape_4d, ggml_rms_norm, ggml_rope_ext, ggml_scale, ggml_soft_max, ggml_tensor};
+use ggml::ffi::{GGML_ROPE_TYPE_NORMAL, ggml_add, ggml_cont, ggml_context, ggml_diag_mask_inf, ggml_get_tensor, ggml_mul, ggml_mul_mat, ggml_permute, ggml_reshape_4d, ggml_rms_norm, ggml_rope_ext, ggml_scale, ggml_soft_max, ggml_tensor};
 
 
 pub struct Block {

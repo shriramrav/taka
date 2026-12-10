@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::ggml::{context::GgmlContext, ffi::*, gguf::GgufContext, GgmlOwned};
+use ggml::{context::GgmlContext, ffi::*, gguf::GgufContext, GgmlOwned};
 
 #[derive(Debug, thiserror::Error)]
 pub enum GgufError {

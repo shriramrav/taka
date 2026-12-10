@@ -1,5 +1,5 @@
 use crate::model::{ForwardContext, Module};
-use crate::ggml::ffi::{
+use ggml::ffi::{
     ggml_tensor,
     ggml_mul_mat,
 };

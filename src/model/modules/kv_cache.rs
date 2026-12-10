@@ -1,4 +1,4 @@
-use crate::ggml::ffi::*;
+use ggml::ffi::*;
 
 use super::super::{ForwardContext, Module};
 

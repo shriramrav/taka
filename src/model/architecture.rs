@@ -7,7 +7,7 @@ use super::{
 
 use std::ffi::{CStr, CString};
 
-use crate::ggml::{GgmlOwned, ffi::*};
+use ggml::{backend::GgmlBackend, GgmlOwned, ffi::*};
 
 pub struct Model {
     embedding: embedding::Embedding,
@@ -30,6 +30,7 @@ pub struct Output {
 impl Model {
     pub unsafe fn new(
         resources: ModelResources,
+        backend: &GgmlBackend,
         kv_cache_capacity: i64, // max tokens
     ) -> Self {
         let ctx = resources.tensors.as_ptr();
@@ -55,7 +56,7 @@ impl Model {
         // KV cache allocation
 
         let (kv_resources, kv_caches) = kv_resources::allocate(
-            &resources.backend,
+            backend,
             n_blocks as usize,
             head_dim,
             n_kv_heads,

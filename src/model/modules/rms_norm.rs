@@ -1,5 +1,5 @@
 use crate::model::{ForwardContext, Module};
-use crate::ggml::ffi::{ggml_mul, ggml_rms_norm, ggml_tensor};
+use ggml::ffi::{ggml_mul, ggml_rms_norm, ggml_tensor};
 
 pub struct RmsNorm {
     pub weight: *mut ggml_tensor,

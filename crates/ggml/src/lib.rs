@@ -4,6 +4,7 @@ pub mod context;
 pub mod ffi;
 pub mod gguf;
 pub mod graph;
+pub mod scheduler;
 
 #[allow(drop_bounds)]
 pub trait GgmlOwned: Drop {
