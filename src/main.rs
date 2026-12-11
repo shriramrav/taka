@@ -1,30 +1,72 @@
-mod ffi;
+#![allow(unsafe_op_in_unsafe_fn)]
 
-fn main() {
-    unsafe { run() }
+mod execution;
+mod gguf;
+mod graph;
+mod inference;
+mod model;
+mod profiling;
+mod sampling;
+
+use execution::ExecutionResources;
+use ggml::GgmlOwned;
+use model::chat_template::{ChatTemplate, Message};
+use std::path::Path;
+
+fn main() -> anyhow::Result<()> {
+    unsafe { entry() }
 }
 
-unsafe fn run() {
-    let ctx = ffi::ggml_init(ffi::ggml_init_params {
-        mem_size: 1024 * 1024,
-        mem_buffer: std::ptr::null_mut(),
-        no_alloc: false,
-    });
-    assert!(!ctx.is_null());
+unsafe fn entry() -> anyhow::Result<()> {
+    let path = std::env::args_os()
+        .nth(1)
+        .expect("usage: taka <model.gguf>");
 
-    let a = ffi::ggml_new_tensor_1d(ctx, ffi::ggml_type_GGML_TYPE_F32, 1);
-    let b = ffi::ggml_new_tensor_1d(ctx, ffi::ggml_type_GGML_TYPE_F32, 1);
-    ffi::ggml_set_f32_1d(a, 0, 1.0);
-    ffi::ggml_set_f32_1d(b, 0, 2.0);
+    let mut e_resources = ExecutionResources::new()?;
+    let backend = &e_resources.backends[0]; // cuda
+    let resources = model::resources::load(Path::new(&path), backend)?;
+    let tokenizer = model::tokenizer::Tokenizer::new(resources.gguf.as_ptr())?;
 
-    let sum = ffi::ggml_add(ctx, a, b);
-    let graph = ffi::ggml_new_graph_custom(ctx, 16, false);
-    ffi::ggml_build_forward_expand(graph, sum);
-    assert_eq!(
-        ffi::ggml_graph_compute_with_ctx(ctx, graph, 1),
-        ffi::ggml_status_GGML_STATUS_SUCCESS
-    );
+    let prompt = "hello world";
+    let template = ChatTemplate::new(resources.gguf.as_ptr())?;
+    let rendered = template.render(&[Message {
+        role: "user",
+        content: prompt,
+    }])?;
 
-    println!("l + 2 = {}", ffi::ggml_get_f32_1d(sum, 0));
-    ffi::ggml_free(ctx);
+    println!("prompt: {prompt}");
+
+    let mut ids: Vec<i32> = tokenizer
+        .encode(&rendered)?
+        .into_iter()
+        .map(|id| id as i32)
+        .collect();
+
+    let kv_cache_capacity = 4096;
+    let model = model::architecture::Model::new(resources, backend, kv_cache_capacity);
+
+    let mut n_past = 0;
+    let mut generated = Vec::with_capacity(32);
+    let temperature = 1.0;
+    let mut rng = rand::thread_rng();
+
+    for _ in 0..32 {
+        let logits = inference::run(&model, &mut e_resources, &ids, n_past)?;
+
+        n_past += ids.len();
+
+        let vocab_size = logits.len() / ids.len();
+        let last_logits = &logits[logits.len() - vocab_size..];
+
+        let token = sampling::sample(last_logits, temperature, &mut rng);
+
+        ids.clear();
+        ids.push(token as i32);
+
+        generated.push(token);
+    }
+
+    println!("model: {}", tokenizer.decode(&generated)?);
+
+    Ok(())
 }

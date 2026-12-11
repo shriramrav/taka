@@ -1,1 +1,5 @@
 /target/
+*_CACHE.md
+.env
+temp_*
+.vscode
